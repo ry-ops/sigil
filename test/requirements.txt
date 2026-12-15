@@ -1,0 +1,4 @@
+# Only for test/scan_check.py. The app and the site need none of these.
+CairoSVG==2.9.1
+zxing-cpp==3.2.2
+opencv-python-headless==5.1.0.95
