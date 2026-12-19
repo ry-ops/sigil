@@ -43,6 +43,38 @@ class Tags(HTMLParser):
             self.text.append(data)
 
 
+class InlineScripts(HTMLParser):
+    """The text of each script that runs from the page itself: no src, no type. HTMLParser reads
+    tags in any case and with any attributes, so a <SCRIPT> or <script defer> is found too."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=False)
+        self.scripts: list[str] = []
+        self._in = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "script":
+            names = {k for k, _ in attrs}
+            self._in = "src" not in names and "type" not in names
+            if self._in:
+                self.scripts.append("")
+
+    def handle_endtag(self, tag):
+        if tag == "script":
+            self._in = False
+
+    def handle_data(self, data):
+        if self._in:
+            self.scripts[-1] += data
+
+
+def inline_scripts(page: str) -> list[str]:
+    s = InlineScripts()
+    s.feed(page)
+    s.close()
+    return s.scripts
+
+
 def parse(page: str) -> Tags:
     t = Tags()
     t.feed(page)
@@ -170,7 +202,7 @@ class Site(unittest.TestCase):
             self.assertIn(needle, self.page)
 
     def test_csp_hash_matches_the_one_inline_script(self):
-        scripts = re.findall(r"<script>(.*?)</script>", self.page, re.S)
+        scripts = inline_scripts(self.page)
         self.assertEqual(scripts, [build.THEME_JS])
         digest = base64.b64encode(hashlib.sha256(build.THEME_JS.encode()).digest()).decode()
         csp = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', self.page).group(1)
